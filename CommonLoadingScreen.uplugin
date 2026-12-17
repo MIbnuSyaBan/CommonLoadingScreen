@@ -17,8 +17,13 @@
 	"Modules": [
 		{
 			"Name": "CommonLoadingScreen",
-			"Type": "RuntimeNoCommandlet",
-			"LoadingPhase": "PreEarlyLoadingScreen"
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "CommonStartupLoadingScreen",
+			"Type": "ClientOnly",
+			"LoadingPhase": "PreLoadingScreen"
 		}
 	]
 }

@@ -1,5 +1,4 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
-// Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 #include "LoadingScreenManager.h"
 
@@ -511,46 +510,19 @@ void ULoadingScreenManager::ShowLoadingScreen()
 
 		// Create the loading screen widget
 		TSubclassOf<UUserWidget> LoadingScreenWidgetClass = Settings->LoadingScreenWidget.TryLoadClass<UUserWidget>();
-		UGameViewportClient* GameViewportClient = LocalGameInstance->GetGameViewportClient();
-
-		if (GameViewportClient->bEnablePlayersSplitRT)
+		if (UUserWidget* UserWidget = UUserWidget::CreateWidgetInstance(*LocalGameInstance, LoadingScreenWidgetClass, NAME_None))
 		{
-			for (ULocalPlayer* Player : LocalGameInstance->GetLocalPlayers())
-			{
-				if (Player)
-				{
-					TSharedPtr<SWidget> PlayerWidget;
-
-					if (UUserWidget* UserWidget = UUserWidget::CreateWidgetInstance(*LocalGameInstance, LoadingScreenWidgetClass, NAME_None))
-					{
-						PlayerWidget = UserWidget->TakeWidget();
-					}
-					else
-					{
-						UE_LOG(LogLoadingScreen, Error, TEXT("Failed to load the loading screen widget %s, falling back to placeholder."), *Settings->LoadingScreenWidget.ToString());
-						PlayerWidget = SNew(SThrobber);
-					}
-
-					PlayersLoadingScreenWidgets.Add(Player, PlayerWidget);
-					GameViewportClient->AddViewportWidgetForPlayer(Player, PlayerWidget.ToSharedRef(), Settings->LoadingScreenZOrder);
-				}
-			}
+			LoadingScreenWidget = UserWidget->TakeWidget();
 		}
 		else
 		{
-			if (UUserWidget* UserWidget = UUserWidget::CreateWidgetInstance(*LocalGameInstance, LoadingScreenWidgetClass, NAME_None))
-			{
-				LoadingScreenWidget = UserWidget->TakeWidget();
-			}
-			else
-			{
-				UE_LOG(LogLoadingScreen, Error, TEXT("Failed to load the loading screen widget %s, falling back to placeholder."), *Settings->LoadingScreenWidget.ToString());
-				LoadingScreenWidget = SNew(SThrobber);
-			}
-
-			// Add to the viewport at a high ZOrder to make sure it is on top of most things
-			GameViewportClient->AddViewportWidgetContent(LoadingScreenWidget.ToSharedRef(), Settings->LoadingScreenZOrder);
+			UE_LOG(LogLoadingScreen, Error, TEXT("Failed to load the loading screen widget %s, falling back to placeholder."), *Settings->LoadingScreenWidget.ToString());
+			LoadingScreenWidget = SNew(SThrobber);
 		}
+
+		// Add to the viewport at a high ZOrder to make sure it is on top of most things
+		UGameViewportClient* GameViewportClient = LocalGameInstance->GetGameViewportClient();
+		GameViewportClient->AddViewportWidgetContent(LoadingScreenWidget.ToSharedRef(), Settings->LoadingScreenZOrder);
 
 		ChangePerformanceSettings(/*bEnableLoadingScreen=*/ true);
 
@@ -603,38 +575,13 @@ void ULoadingScreenManager::HideLoadingScreen()
 void ULoadingScreenManager::RemoveWidgetFromViewport()
 {
 	UGameInstance* LocalGameInstance = GetGameInstance();
-	bool bUseSplitRT = false;
-	UGameViewportClient* GameViewportClient = LocalGameInstance->GetGameViewportClient();
-
-	if (GameViewportClient && GameViewportClient->bEnablePlayersSplitRT)
+	if (LoadingScreenWidget.IsValid())
 	{
-		bUseSplitRT = true;
-	}
-
-	if (bUseSplitRT)
-	{
-		if (GameViewportClient)
+		if (UGameViewportClient* GameViewportClient = LocalGameInstance->GetGameViewportClient())
 		{
-			for (auto& Pair : PlayersLoadingScreenWidgets)
-			{
-				if (Pair.Key.IsValid() && Pair.Value.IsValid())
-				{
-					GameViewportClient->RemoveViewportWidgetForPlayer(Pair.Key.Get(), Pair.Value.ToSharedRef());
-				}
-			}
+			GameViewportClient->RemoveViewportWidgetContent(LoadingScreenWidget.ToSharedRef());
 		}
-		PlayersLoadingScreenWidgets.Empty();
-	}
-	else
-	{
-		if (LoadingScreenWidget.IsValid())
-		{
-			if (GameViewportClient)
-			{
-				GameViewportClient->RemoveViewportWidgetContent(LoadingScreenWidget.ToSharedRef());
-			}
-			LoadingScreenWidget.Reset();
-		}
+		LoadingScreenWidget.Reset();
 	}
 }
 
